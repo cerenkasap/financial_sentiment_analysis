@@ -1,0 +1,179 @@
+{
+  "data": {
+    "raw_rows": 5842,
+    "raw_labels": {
+      "neutral": 3130,
+      "positive": 1852,
+      "negative": 860
+    },
+    "contradictory_sentences": 514,
+    "raw_negatives_that_are_contradictory": 0.5977,
+    "clean_rows": 5319,
+    "clean_labels": {
+      "neutral": 2608,
+      "positive": 1852,
+      "negative": 859
+    },
+    "train_rows": 4255,
+    "test_rows": 1064
+  },
+  "audit_of_2022_result": [
+    {
+      "step": "2022 method: SMOTE, then split",
+      "accuracy": 0.6619,
+      "accuracy_sd": 0.0109,
+      "macro_f1": 0.656,
+      "majority_accuracy": 0.5358
+    },
+    {
+      "step": "Split first, SMOTE on training data only",
+      "accuracy": 0.4286,
+      "accuracy_sd": 0.0168,
+      "macro_f1": 0.4046,
+      "majority_accuracy": 0.5358
+    },
+    {
+      "step": "Fix contradictory and repeated rows",
+      "accuracy": 0.4889,
+      "accuracy_sd": 0.0188,
+      "macro_f1": 0.4794,
+      "majority_accuracy": 0.4903
+    },
+    {
+      "step": "Keep stop words such as up and down",
+      "accuracy": 0.6282,
+      "accuracy_sd": 0.0098,
+      "macro_f1": 0.5911,
+      "majority_accuracy": 0.4903
+    }
+  ],
+  "cross_validation": [
+    {
+      "model": "Majority class",
+      "accuracy": 0.4902,
+      "macro_f1": 0.2193
+    },
+    {
+      "model": "Bigrams only (2022 features)",
+      "accuracy": 0.6717,
+      "macro_f1": 0.626
+    },
+    {
+      "model": "Naive Bayes",
+      "accuracy": 0.7354,
+      "macro_f1": 0.6644
+    },
+    {
+      "model": "Words",
+      "accuracy": 0.7687,
+      "macro_f1": 0.7299
+    },
+    {
+      "model": "Words + characters",
+      "accuracy": 0.7911,
+      "macro_f1": 0.7639
+    },
+    {
+      "model": "MiniLM embeddings",
+      "accuracy": 0.7749,
+      "macro_f1": 0.7581
+    },
+    {
+      "model": "Words + characters + MiniLM",
+      "accuracy": 0.819,
+      "macro_f1": 0.8002
+    }
+  ],
+  "final_model": "Words + characters",
+  "test": {
+    "sentences": 1064,
+    "accuracy": 0.7961,
+    "accuracy_ci95": [
+      0.7716,
+      0.8205
+    ],
+    "macro_f1": 0.766,
+    "macro_f1_ci95": [
+      0.7373,
+      0.7929
+    ],
+    "majority_accuracy": 0.4906,
+    "per_class": {
+      "negative": {
+        "precision": 0.7237,
+        "recall": 0.6433,
+        "f1-score": 0.6811,
+        "support": 171.0
+      },
+      "neutral": {
+        "precision": 0.8392,
+        "recall": 0.8697,
+        "f1-score": 0.8542,
+        "support": 522.0
+      },
+      "positive": {
+        "precision": 0.7628,
+        "recall": 0.7628,
+        "f1-score": 0.7628,
+        "support": 371.0
+      }
+    },
+    "confusion_matrix": [
+      [
+        110,
+        27,
+        34
+      ],
+      [
+        14,
+        454,
+        54
+      ],
+      [
+        28,
+        60,
+        283
+      ]
+    ],
+    "by_source": {
+      "news": {
+        "sentences": 941,
+        "accuracy": 0.8055,
+        "macro_f1": 0.7667
+      },
+      "tweet": {
+        "sentences": 123,
+        "accuracy": 0.7236,
+        "macro_f1": 0.4933
+      }
+    },
+    "accuracy_on_repaired_labels": 0.6667,
+    "accuracy_on_other_labels": 0.8102
+  },
+  "test_if_contradictions_are_dropped": {
+    "sentences": 961,
+    "accuracy": 0.8293,
+    "macro_f1": 0.7649,
+    "majority_accuracy": 0.5432,
+    "per_class": {
+      "negative": {
+        "precision": 0.6143,
+        "recall": 0.6232,
+        "f1-score": 0.6187,
+        "support": 69.0
+      },
+      "neutral": {
+        "precision": 0.88,
+        "recall": 0.8851,
+        "f1-score": 0.8825,
+        "support": 522.0
+      },
+      "positive": {
+        "precision": 0.7978,
+        "recall": 0.7892,
+        "f1-score": 0.7935,
+        "support": 370.0
+      }
+    }
+  }
+}

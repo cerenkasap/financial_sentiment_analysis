@@ -1,110 +1,117 @@
-### Financial Sentiment Analysis 📈: Project Overview
+# Financial sentiment analysis
 
-Created a model that can classify a Financial sentence as a Positive, Negative, or Neutral sentiment with **(66% Accuracy)** to detect polarity within the text.
+[![tests](https://github.com/cerenkasap/financial_sentiment_analysis/actions/workflows/tests.yml/badge.svg)](https://github.com/cerenkasap/financial_sentiment_analysis/actions/workflows/tests.yml)
 
-Pulled over **5842 examples** from Kaggle using pandas and opendatasets libraries in python.
+Classifies financial news sentences and stock tweets as **negative**, **neutral** or **positive**.
 
-Applied **Logistic Regression, Support Vector Classifier, Random Forest Classifier, Bernoulli Naive Bayes**, and **KNeighborsClassifier** and optimized using **GridSearchCV** to find the best model.
+**Result:** 80% accuracy and 0.77 macro-F1 on 1,064 held-out sentences. Always guessing the largest class gets 49%.
 
-### Code Used
+```console
+$ finsent predict "Operating profit fell to EUR 30.2 mn from EUR 43.8 mn a year earlier" "The company will open a new office in Helsinki"
+negative 99%  Operating profit fell to EUR 30.2 mn from EUR 43.8 mn a year earlier
+neutral  93%  The company will open a new office in Helsinki
+```
 
-Python version: *Python 3.7.11* 
+## Why I rebuilt it
 
-Packages: *pandas, opendatasets, seaborn, matplotlib, numpy, nltk, wordcloud, collections, imblearn.over_sampling, re, string* and *textblob*
+The first version (2022) reported 66% accuracy. When I went back to check that number, it did not hold up. Scored fairly, the same model got **43%, worse than always answering "neutral"** (54%).
 
-For Web Framework Requirements: *pip install -r requirements.txt*
+![Accuracy after each fix](reports/figures/audit.png)
 
+Three problems were behind it:
 
-### Resources Used
+1. **Data leakage.** TF-IDF and SMOTE were fitted on every row before the train/test split. The test set was artificially balanced and contained synthetic sentences built from training data.
+2. **Contradictory labels.** 514 sentences appear twice, once as negative and once as neutral. That affects 60% of all negative rows, so no model could learn the class properly.
+3. **Lost signal.** Stop-word removal deleted "up", "down", "above" and "below". In finance those words often carry the sentiment: "EUR 4.0 mn, *down* from EUR 4.9 mn".
 
-[The dataset from Kaggle](https://www.kaggle.com/sbhatti/financial-sentiment-analysis)
+Each bar is the mean of five random splits, using the 2022 model throughout. The better features below account for the rest of the improvement.
 
-[How to download Kaggle datasets to Jupyter notebook guide](https://www.analyticsvidhya.com/blog/2021/04/how-to-download-kaggle-datasets-using-jupyter-notebook/)
+## How it works
 
-[Cheatsheet for Markdown](https://github.com/adam-p/markdown-here/wiki/Markdown-Cheatsheet)
+```mermaid
+flowchart TD
+    A["Raw data<br/>5,842 rows"] --> B["Repair labels and remove repeats<br/>5,319 sentences"]
+    B --> C{"Grouped, stratified split"}
+    C -->|"80%"| D["5-fold cross-validation<br/>compare 7 models"]
+    C -->|"20%"| E["Held-out test set"]
+    D --> F["Chosen model<br/>word + character TF-IDF<br/>and logistic regression"]
+    F --> G["Test score<br/>with 95% intervals"]
+    E --> G
+    F --> H["Refit on all sentences"]
+    H --> I["finsent predict"]
+```
 
+- Sentences that differ only in their figures stay on the same side of the split.
+- Vectorizers are fitted inside each fold. Class weights replace SMOTE.
+- `$TICKER` and `%` are kept as tokens.
 
-## Data Collection
-Used Kaggle to pull the datasets 5842 books with 2 columns:
-* Sentence              
-* Sentiment             
+## Model comparison
 
+Five-fold cross-validation on the training data, sorted by macro-F1, which weights the three classes equally:
 
-## Data Cleaning
+| Model | Accuracy | Macro-F1 |
+|---|---:|---:|
+| Words + characters + MiniLM embeddings | 0.819 | 0.800 |
+| **Words + characters (chosen)** | **0.791** | **0.764** |
+| MiniLM embeddings | 0.775 | 0.758 |
+| Words | 0.769 | 0.730 |
+| Naive Bayes | 0.735 | 0.664 |
+| Bigrams only (2022 features) | 0.672 | 0.626 |
+| Majority class | 0.490 | 0.219 |
 
-After pulling the data, I cleaned up the dataset to reduce noises in the dataset. The changes were made follows:
+Adding [MiniLM](https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2) sentence embeddings gains about 3 points of accuracy. I kept the simpler model because it trains in seconds on a CPU and needs no 83 MB download. If accuracy mattered most, I would ship the combination.
 
-* Made lowercase the sentences, cleaned punctuations in the sentences, deleted the newlines, removed numbers and possible links from the sentences.
-* Removed stop words from the sentences and lemmatized them.
+## Test results
 
+| | Score | 95% interval |
+|---|---:|---:|
+| Accuracy | 0.796 | 0.772 to 0.821 |
+| Macro-F1 | 0.766 | 0.737 to 0.793 |
 
-## Exploratory Data Analysis
+<img src="reports/figures/confusion_matrix.png" alt="Confusion matrix on the test set" width="420">
 
-Visualized the cleaned data to see the trends.
+**Where it fails**
 
-* Created *WordCloud* for **Sentence** variables.
-![alt text](https://github.com/cerenkasap/financial_sentiment_analysis/blob/master/images/wordcloud.png "Word Cloud")
+- **Negative news is the hardest class.** It finds 64% of negative sentences, and calls 20% of them positive.
+- **It learns words, not meaning.** "Costs fell sharply" is scored 99% negative, because "fell" is usually bad news in this data.
+- **Tweets are weaker than news:** 72% accuracy against 81%, from only 123 test tweets. Sarcasm and trading slang cause many of the errors.
+- **Confidence is not calibrated.** Some wrong answers are above 95%. See [test_mistakes.csv](reports/test_mistakes.csv).
 
-* Created *Donut chart* for **Sentiment** data.
-![alt text](https://github.com/cerenkasap/financial_sentiment_analysis/blob/master/images/donut_chart.png "% of sentiments")
-It looks like our data contains **negative** sentiments more than half of the whole dataset.
+**The label repair is a judgement call.** I kept the negative label for the 514 contradictory sentences, because in a random sample of 45 about 40 describe clearly bad news, such as falling profits or layoffs. Dropping them instead gives 83% accuracy and 0.76 macro-F1, but removes most of the negative class. The full list is in [contradictory_sentences.csv](reports/contradictory_sentences.csv).
 
-* Created *2-Gram Analysis Bar Graphs* for **Sentence** variables.
-![alt text](https://github.com/cerenkasap/financial_sentiment_analysis/blob/master/images/p_2gram.png "2-gram of Reviews with Positive Sentiments")
-![alt text](https://github.com/cerenkasap/financial_sentiment_analysis/blob/master/images/n_2gram.png "W2-gram of Reviews with Negative Sentiments")
-![alt text](https://github.com/cerenkasap/financial_sentiment_analysis/blob/master/images/nl_2gram.png "2-gram of Reviews with Neutral Sentiments")
+## Run it
 
-* Created a histogram for **Polarity Score** in Sentences
-![alt text](https://github.com/cerenkasap/financial_sentiment_analysis/blob/master/images/polarity_score.png "Polarity Score in Sentences")
-Sentences with *negative* polarity will be in range of [-1, 0), *neutral* ones will be 0.0, and *positive* reviews will have the range of (0, 1).
+Needs Python 3.12 or newer.
 
-* Created a histogram for **Length of Sentences** 
-![alt text](https://github.com/cerenkasap/financial_sentiment_analysis/blob/master/images/length_of_reviews.png "Length of Reviews")
-Based on this histogram, we know that our review has text length between approximately 50-100 characters.
+```bash
+git clone https://github.com/cerenkasap/financial_sentiment_analysis
+cd financial_sentiment_analysis
+pip install -e ".[dev]"
 
-* Created a histogram for **Word Counts** in Sentences
-![alt text](https://github.com/cerenkasap/financial_sentiment_analysis/blob/master/images/word_counts.png "Word Counts in Reviews")
-From the figure above, we infer that most of the reviews consist of 5-15 words. 
+finsent predict "Net sales rose 12 % to EUR 45 mn"   # trains on first use
+finsent evaluate                                     # rebuilds reports/
+pytest
+```
 
-## Model Building
+To include the MiniLM rows in the comparison, run `pip install -e ".[embeddings]"` and then `finsent evaluate --embeddings`.
 
-Encoded the target variable:
-* **Sentiment** variables were encoded.
+## Project layout
 
-Gave importance of each words in the Sentence column with Term Frequency - Inverse Document Frequency (TF-IDF) Vectorizer.
+| Path | What it holds |
+|---|---|
+| `src/finsent/data.py` | Loading, label repair, grouped split |
+| `src/finsent/models.py` | Candidate models |
+| `src/finsent/audit.py` | Step-by-step rebuild of the 2022 result |
+| `src/finsent/evaluate.py` | Cross-validation, test scores, reports |
+| `src/finsent/cli.py` | The `finsent` command |
+| `reports/` | Metrics, figures, mistakes, contradictory sentences |
+| `archive/2022/` | Original notebooks and write-up |
 
-Resampled the dataset with Synthetic Minority Oversampling Technique (SMOTE) to balance the dataset.
-![alt text](https://github.com/cerenkasap/financial_sentiment_analysis/blob/master/images/donut_chart_balanced_data.png "R% of sentimets after resampling")
+## Next steps
 
-Data were split into **train (80%)** and **test (20%)** sets.
+- Fine-tune a transformer on the same split. [FinBERT](https://arxiv.org/abs/1908.10063) is the obvious comparison, but its public sentiment model was trained on Financial PhraseBank, so it has probably seen some of these test sentences.
+- Calibrate the probabilities, so that low-confidence sentences can go to a person.
 
-I used six models *(Decision Tree Classifier, Logistic Regression, Support Vector Classifier, Random Forest Classifier, Bernoulli Bayes, and KNeighborsClassifier)* to predict the sentiment and evaluated them by using *Accuracy*.
+## Data and license
 
-
-## Model Performance Evalution
-Logistic Regression model performed better than any other models in this project.
-
-|Model                      |Test Accuracy Score|                      
-| -------------             |:-----------------:|                       
-|Decision Tree              |0.5323477929984781|
-|Logistic Regression        |0.6259826132771339|
-|Support Vector Classifier  |0.5890109471958787|
-|Random Forest Classifier   |0.5638441049057488|
-|Naive Bayes                |0.5997986184287554|
-|K-Neighbots                |0.5013675213675214|
-
-
-## Hyperparameter Tuning
-
-We got the best accuracy 65.08 % with GridSearchCV and find the optimal hyperparameters.
-
-## Best Model
-
-Applied Logistic Regression model with the optimal hyperparameters and got 66% Accuracy score.
-
-## Confusion Matrix
-![alt text](https://github.com/cerenkasap/financial_sentiment_analysis/blob/master/images/confusion_matrix.png "Confusion Matrix of Financial Sentiment Analysis")
-
-The Confusion Matrix above shows that our model needs to be improved to categorize sentiments better.
-
-Thanks for reading :) 
+The data is the [Financial Sentiment Analysis](https://www.kaggle.com/sbhatti/financial-sentiment-analysis) set from Kaggle, which combines FiQA with [Financial PhraseBank](https://huggingface.co/datasets/takala/financial_phrasebank). PhraseBank is licensed CC BY-NC-SA 3.0, which does not allow commercial use. The MIT license here covers the code only.
