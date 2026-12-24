@@ -2,19 +2,9 @@ import pandas as pd
 import pytest
 
 from finsent import cli
-from finsent.data import LABELS, clean, load_2022_text, load_raw, normalise, split
-from finsent.evaluate import bootstrap_interval, macro_f1
-from finsent.models import FINAL_MODEL, TEXT_MODELS
-
-
-@pytest.fixture(scope="module")
-def raw():
-    return load_raw()
-
-
-@pytest.fixture(scope="module")
-def cleaned(raw):
-    return clean(raw)
+from finsent.data import LABELS, clean, load_2022_text, normalise, split
+from finsent.models import TEXT_MODELS
+from finsent.train import bootstrap_interval, calibration_error, macro_f1
 
 
 def frame(*rows):
@@ -69,11 +59,9 @@ def test_models_fit_on_raw_sentences(name, cleaned):
     assert set(model.predict(sample["text"])) <= set(LABELS)
 
 
-def test_final_model_beats_the_baseline(cleaned):
+def test_final_model_beats_the_floor(predictor):
     """Catches a change that quietly breaks the model. The floor is well under the result."""
-    train, test = split(cleaned)
-    model = TEXT_MODELS[FINAL_MODEL]().fit(train["text"], train["label"])
-    assert macro_f1(test["label"], model.predict(test["text"])) > 0.70
+    assert predictor.metrics["test"]["macro_f1"] > 0.70
 
 
 def test_bootstrap_interval_contains_the_score():
@@ -83,9 +71,12 @@ def test_bootstrap_interval_contains_the_score():
     assert low <= macro_f1(y, predicted) <= high
 
 
-def test_cli_trains_once_and_predicts(tmp_path, monkeypatch, capsys):
-    path = tmp_path / "model.joblib"
-    monkeypatch.setattr(cli.predict, "__defaults__", (path,))
-    cli.main(["predict", "Operating profit fell to EUR 2 mn from EUR 5 mn"])
-    assert path.exists()
+def test_calibration_error_measures_the_gap():
+    assert calibration_error([True, True, False, False], [0.5] * 4) == pytest.approx(0)
+    assert calibration_error([False] * 4, [0.9] * 4) == pytest.approx(0.9)
+
+
+def test_cli_predicts_with_a_saved_model(model_path, capsys):
+    sentence = "Operating profit fell to EUR 2 mn from EUR 5 mn"
+    cli.main(["--model", str(model_path), "predict", sentence])
     assert capsys.readouterr().out.startswith("negative")

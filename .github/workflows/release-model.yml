@@ -1,0 +1,39 @@
+name: Release model
+
+# Retrain when the data, code or dependencies change on master, or on request.
+on:
+  push:
+    branches: [master]
+    paths: ["data/**", "src/**", "uv.lock", "Dockerfile"]
+  workflow_dispatch:
+
+concurrency: release-model
+
+permissions:
+  contents: write
+  packages: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      IMAGE: ghcr.io/${{ github.repository }}
+      VERSION: model-v${{ github.run_number }}
+    steps:
+      - uses: actions/checkout@v6
+      # One builder with a shared cache, so the image that is pushed holds the model that was checked.
+      - run: docker buildx create --use
+      - name: Train, test and compare with the released model
+        run: scripts/build_and_check.sh "$IMAGE:$VERSION" "$VERSION"
+      - name: Publish the image
+        run: |
+          echo "$GH_TOKEN" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+          docker buildx build --push --platform linux/amd64,linux/arm64 \
+            --build-arg MODEL_VERSION="$VERSION" -t "$IMAGE:$VERSION" -t "$IMAGE:latest" .
+      - name: Publish the model files
+        run: |
+          jq -r '"Accuracy \(.test.accuracy*100|round)%, macro-F1 \(.test.macro_f1*100|round/100) on \(.rows.test) held-out sentences.\n\nImage: `\(env.IMAGE):\(env.VERSION)`\n\nTraining data SHA-256: `\(.data_sha256)`\n\nThe model is shared under CC BY-NC-SA 3.0, because it is trained on Financial PhraseBank (Malo et al., 2014)."' \
+            image-artifacts/metrics.json > notes.md
+          gh release create "$VERSION" image-artifacts/{model.joblib,metrics.json} \
+            --target "$GITHUB_SHA" --title "$VERSION" --notes-file notes.md

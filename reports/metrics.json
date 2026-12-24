@@ -97,6 +97,8 @@
       0.7373,
       0.7929
     ],
+    "calibration_error": 0.0171,
+    "calibration_error_before": 0.0293,
     "majority_accuracy": 0.4906,
     "per_class": {
       "negative": {
