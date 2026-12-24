@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Good news or bad news? Financial sentiment demo</title>
+<meta name="description" content="Paste a financial headline and see how a model reads it, word by word.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Good news or bad news?">
+<meta property="og:description" content="Paste a financial headline and see how a model reads it, word by word.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📈</text></svg>">
+<link rel="stylesheet" href="/static/demo.css">
+</head>
+<body>
+<nav class="topbar">
+  <a class="pill ghost caps" href="https://github.com/cerenkasap/financial_sentiment_analysis">View the code</a>
+</nav>
+
+<main>
+  <header class="hero">
+    <div class="caps">Financial sentiment, word by word</div>
+    <h1>Good news or bad news?</h1>
+    <form id="form">
+      <label class="ask">
+        <textarea id="text" rows="2" maxlength="500" spellcheck="false" aria-label="Financial headline or tweet" placeholder="Paste a financial headline or a stock tweet"></textarea>
+      </label>
+      <button class="pill go caps" type="submit" id="go">Read it</button>
+    </form>
+    <div class="chips" id="examples" role="group" aria-label="Examples">
+      <button class="chip" type="button" data-text="Operating profit fell to EUR 30.2 mn from EUR 43.8 mn a year earlier">Profit fell</button>
+      <button class="chip" type="button" data-text="Shares of the retailer jumped 8% after strong holiday sales">Strong sales</button>
+      <button class="chip" type="button" data-text="The company will open a new office in Helsinki">New office</button>
+      <button class="chip" type="button" data-text="$TSLA breaking out, going long">Stock tweet</button>
+      <button class="chip trick" type="button" data-text="Costs fell sharply">Try to fool it</button>
+    </div>
+  </header>
+
+  <div class="status" id="status" role="status"></div>
+
+  <section class="card result" id="result" aria-label="Prediction" hidden>
+    <div class="verdict">
+      <div class="caps">The model reads this as</div>
+      <div class="answer" id="answer"></div>
+      <div class="sure" id="sure"></div>
+    </div>
+    <div class="bars" id="bars" role="group" aria-label="Choose a class to see which words moved it"></div>
+    <div class="words">
+      <div class="caps" id="words-title"></div>
+      <p class="sentence" id="sentence"></p>
+      <div class="legend">
+        <span><i class="dot towards" id="dot"></i><span id="legend-for"></span></span>
+        <span><i class="dot against"></i>pushes away from it</span>
+        <span>stronger color, stronger push</span>
+      </div>
+    </div>
+    <p class="note" id="note" hidden></p>
+  </section>
+
+  <section class="block" aria-labelledby="story-title">
+    <h2 id="story-title">The first version was wrong</h2>
+    <p class="lead">In 2022 this project reported 66% accuracy. Scored fairly, that model got 43%, worse than always answering “neutral”. Information had leaked between the training and test data, and 514 sentences carried two conflicting labels.</p>
+    <div class="card story">
+      <div class="step"><span>2022, as reported</span><div class="track"><div class="fill old w66"></div></div><b>66%</b></div>
+      <div class="step"><span>2022, scored fairly</span><div class="track"><div class="fill bad w43"></div></div><b>43%</b></div>
+      <div class="step"><span>Live model</span><div class="track"><div class="fill good" id="live-bar"></div></div><b id="live-accuracy">…</b></div>
+      <p class="small">Accuracy on held-out sentences. In the first bar, that test set was contaminated by the training data. Always answering “neutral” gets 54% on the 2022 data and <span id="baseline">49%</span> on the corrected data.</p>
+    </div>
+  </section>
+
+  <section class="block" aria-labelledby="ops-title">
+    <h2 id="ops-title">How a new model goes live</h2>
+    <ol class="flow">
+      <li class="card"><b>Retrain</b><span>Starts when data, code or dependencies change</span><em id="m-train">…</em></li>
+      <li class="card"><b>Test</b><span>Scored once on sentences held back from training</span><em id="m-test">…</em></li>
+      <li class="card"><b>Gate</b><span>A clearly worse model is stopped here</span><em id="m-gate">…</em></li>
+      <li class="card"><b>Release</b><span>Model, metrics and Docker image get one version</span><em id="m-version">…</em></li>
+      <li class="card"><b>Watch</b><span>New sentences are compared with the training data</span><em id="m-drift">…</em></li>
+    </ol>
+  </section>
+</main>
+
+<footer>
+  <p>A learning project, not investment advice. What you type is not stored.</p>
+  <p>Trained on the <a href="https://www.kaggle.com/sbhatti/financial-sentiment-analysis">Financial Sentiment Analysis</a> set, which combines FiQA with <a href="https://huggingface.co/datasets/takala/financial_phrasebank">Financial PhraseBank</a> (Malo et al., 2014). Some labels were corrected. PhraseBank and this model are shared under <a href="https://creativecommons.org/licenses/by-nc-sa/3.0/">CC BY-NC-SA 3.0</a>, for non-commercial use.</p>
+  <p>Made by <a href="https://cerenkasap.ca">Ceren</a>. <a href="/docs">API docs</a></p>
+</footer>
+<script src="/static/demo.js"></script>
+</body>
+</html>

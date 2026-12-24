@@ -1,0 +1,21 @@
+# Runs the released image beside Book Finder, whose Caddy handles HTTPS.
+# Nothing is published on the server itself: only Caddy can reach it.
+name: sentiment
+services:
+  sentiment:
+    image: ghcr.io/cerenkasap/financial_sentiment_analysis:${VERSION:-latest}
+    pull_policy: always
+    restart: unless-stopped
+    # Limits, so this demo can never starve Book Finder.
+    mem_limit: 384m
+    cpus: 0.5
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    networks: [web]
+
+networks:
+  web:
+    name: book-finder_default
+    external: true
