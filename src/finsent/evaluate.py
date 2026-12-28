@@ -4,32 +4,19 @@ import json
 
 import numpy as np
 import pandas as pd
-from sklearn.metrics import accuracy_score, classification_report, confusion_matrix, f1_score
-from sklearn.model_selection import StratifiedGroupKFold, cross_val_predict
+from sklearn.metrics import accuracy_score
+from sklearn.model_selection import cross_val_predict
 
 from finsent import audit, plots
-from finsent.data import LABELS, ROOT, SEED, clean, find_conflicts, load_2022_text, load_raw, split
+from finsent.data import LABELS, ROOT, clean, find_conflicts, load_2022_text, load_raw, split
 from finsent.models import FINAL_MODEL, TEXT_MODELS, embedding_head
+from finsent.train import fit, folds, macro_f1, rounded, score
 
 REPORTS = ROOT / "reports"
 
 
-def macro_f1(y, predicted) -> float:
-    return f1_score(y, predicted, average="macro")
-
-
 def cross_validate(model, X, train: pd.DataFrame, method: str = "predict"):
-    folds = StratifiedGroupKFold(n_splits=5, shuffle=True, random_state=SEED)
-    splits = list(folds.split(train["text"], train["label"], train["group"]))
-    return cross_val_predict(model, X, train["label"], cv=splits, n_jobs=-1, method=method)
-
-
-def bootstrap_interval(y, predicted, metric, rounds: int = 1000) -> list[float]:
-    """95% interval from resampling the test sentences."""
-    rng = np.random.default_rng(SEED)
-    y, predicted = np.asarray(y), np.asarray(predicted)
-    draws = rng.integers(0, len(y), size=(rounds, len(y)))
-    return np.percentile([metric(y[i], predicted[i]) for i in draws], [2.5, 97.5]).tolist()
+    return cross_val_predict(model, X, train["label"], cv=folds(train), n_jobs=-1, method=method)
 
 
 def compare_models(train: pd.DataFrame, with_embeddings: bool) -> list[dict]:
@@ -59,62 +46,15 @@ def compare_models(train: pd.DataFrame, with_embeddings: bool) -> list[dict]:
     return rows
 
 
-def score_on_test(train: pd.DataFrame, test: pd.DataFrame) -> tuple[dict, pd.DataFrame]:
-    model = TEXT_MODELS[FINAL_MODEL]().fit(train["text"], train["label"])
-    result = test.assign(
-        predicted=model.predict(test["text"]),
-        confidence=model.predict_proba(test["text"]).max(axis=1),
-    )
-    y, predicted = result["label"], result["predicted"]
-    summary = {
-        "sentences": len(test),
-        "accuracy": accuracy_score(y, predicted),
-        "accuracy_ci95": bootstrap_interval(y, predicted, accuracy_score),
-        "macro_f1": macro_f1(y, predicted),
-        "macro_f1_ci95": bootstrap_interval(y, predicted, macro_f1),
-        "majority_accuracy": (y == train["label"].mode()[0]).mean(),
-        "per_class": {
-            label: scores
-            for label, scores in classification_report(y, predicted, output_dict=True).items()
-            if label in LABELS
-        },
-        "confusion_matrix": confusion_matrix(y, predicted, labels=LABELS).tolist(),
-        "by_source": {
-            source: {
-                "sentences": len(part),
-                "accuracy": accuracy_score(part["label"], part["predicted"]),
-                "macro_f1": macro_f1(part["label"], part["predicted"]),
-            }
-            for source, part in result.groupby("source")
-        },
-        "accuracy_on_repaired_labels": (
-            (result["label"] == result["predicted"])[result["conflict"]].mean()
-        ),
-        "accuracy_on_other_labels": (
-            (result["label"] == result["predicted"])[~result["conflict"]].mean()
-        ),
-    }
-    return summary, result
-
-
-def rounded(value, digits: int = 4):
-    if isinstance(value, dict):
-        return {k: rounded(v, digits) for k, v in value.items()}
-    if isinstance(value, list):
-        return [rounded(v, digits) for v in value]
-    if isinstance(value, float):
-        return round(float(value), digits)
-    return value
-
-
 def run(with_embeddings: bool = False) -> dict:
     raw = load_raw()
     conflicts = find_conflicts(raw)
     cleaned = clean(raw)
     train, test = split(cleaned)
 
-    test_scores, predictions = score_on_test(train, test)
-    dropped_scores, _ = score_on_test(*split(clean(raw, policy="drop")))
+    test_scores, predictions = score(fit(train), test)
+    dropped_train, dropped_test = split(clean(raw, policy="drop"))
+    dropped_scores, _ = score(fit(dropped_train), dropped_test)
     metrics = rounded(
         {
             "data": {

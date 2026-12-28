@@ -1,4 +1,8 @@
-> This is the original 2022 write-up, kept for reference. Its 66% accuracy does not hold up. See the [current README](../../README.md) for why.
+> This is the original 2022 write-up, kept for reference. The [current project](../../README.md) replaces it.
+>
+> **Its 66% accuracy does not hold up.** TF-IDF and SMOTE were fitted on every row before the train/test split, so the test set was artificially balanced and contained synthetic sentences built from training data. Scored fairly, the same model gets 43%, below the 54% from always answering "neutral". The chart shows the mean of five random splits as each problem is fixed. [`audit.py`](../../src/finsent/audit.py) reproduces it.
+>
+> ![Accuracy after each fix](../../reports/figures/audit.png)
 
 ### Financial Sentiment Analysis 📈: Project Overview
 

@@ -23,7 +23,7 @@ def majority() -> DummyClassifier:
 
 
 def bigrams_only() -> Pipeline:
-    """The 2022 feature choice, fitted properly."""
+    """Two-word phrases without single words, as a simple reference point."""
     return make_pipeline(
         TfidfVectorizer(ngram_range=(2, 2), max_features=5000), _logistic(alpha=0.2)
     )
@@ -51,7 +51,7 @@ def embedding_head() -> LogisticRegression:
 
 TEXT_MODELS = {
     "Majority class": majority,
-    "Bigrams only (2022 features)": bigrams_only,
+    "Two-word phrases only": bigrams_only,
     "Naive Bayes": naive_bayes,
     "Words": words,
     "Words + characters": words_and_characters,
