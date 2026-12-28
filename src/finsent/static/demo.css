@@ -69,12 +69,13 @@ h1 { font-weight: 700; letter-spacing: -.02em; font-size: clamp(2.2rem, 6.5vw, 4
 .block { max-width: 56rem; margin: 4.5rem auto 0; padding: 0 1.25rem; }
 h2 { text-align: center; font-weight: 700; letter-spacing: -.01em; font-size: clamp(1.7rem, 4.5vw, 2.4rem); line-height: 1.2; margin: 0 0 .7rem; }
 .lead { text-align: center; max-width: 42rem; margin: 0 auto 1.5rem; color: var(--muted); }
-.story { padding: 1.5rem 1.8rem; display: grid; gap: .8rem; }
+.scores { padding: 1.5rem 1.8rem; display: grid; gap: .8rem; }
 .step { display: grid; grid-template-columns: 10.5rem 1fr 3rem; gap: 1rem; align-items: center; }
 .step b { text-align: right; font-variant-numeric: tabular-nums; }
 .step .track { height: 1.2rem; }
-.w66 { width: 66%; } .w43 { width: 43%; }
-.fill.old { background: var(--against); } .fill.bad { background: var(--negative); } .fill.good { background: var(--positive); }
+.step.sub > span { padding-left: 1rem; color: var(--muted); }
+.step.sub .track { height: .8rem; }
+.fill.plain { background: var(--against); } .fill.good { background: var(--positive); }
 .small { margin: .3rem 0 0; font-size: .88rem; color: var(--muted); }
 .flow { list-style: none; margin: 1.4rem 0 0; padding: 0; display: grid; grid-template-columns: repeat(5, 1fr); gap: .7rem; }
 .flow li { padding: 1rem; display: flex; flex-direction: column; gap: .3rem; }
@@ -90,7 +91,8 @@ footer p { margin: .5rem 0; }
   .sentence { font-size: 1.15rem; }
   .step { grid-template-columns: 1fr 3rem; gap: .2rem .8rem; }
   .step > span { grid-column: 1 / -1; }
-  .story { padding: 1.3rem; }
+  .scores { padding: 1.3rem; }
+  .step.sub > span { padding-left: 0; }
   .flow { grid-template-columns: 1fr; }
   .flow em { padding-top: 0; }
 }

@@ -115,9 +115,17 @@ async function showModel() {
   const response = await fetch("/model");
   if (!response.ok) return;
   const { version, rows, test, holdout_drift: drift } = await response.json();
-  $("live-accuracy").textContent = percent(test.accuracy);
-  $("live-bar").style.width = percent(test.accuracy);
-  $("baseline").textContent = percent(test.majority_accuracy);
+  const scores = {
+    baseline: test.majority_accuracy,
+    model: test.accuracy,
+    news: test.by_source.news.accuracy,
+    tweet: test.by_source.tweet.accuracy,
+  };
+  for (const [name, score] of Object.entries(scores)) {
+    $(`score-${name}`).textContent = percent(score);
+    $(`bar-${name}`).style.width = `${score * 100}%`;
+  }
+  $("recall").textContent = percent(test.per_class.negative.recall);
   $("m-train").textContent = `${rows.train.toLocaleString("en")} sentences`;
   $("m-test").textContent = `${percent(test.accuracy)} of ${rows.test.toLocaleString("en")} right`;
   $("m-gate").textContent = version.startsWith("model-") ? "Passed" : "Not a released model";

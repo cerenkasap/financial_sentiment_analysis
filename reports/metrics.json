@@ -54,7 +54,7 @@
       "macro_f1": 0.2193
     },
     {
-      "model": "Bigrams only (2022 features)",
+      "model": "Two-word phrases only",
       "accuracy": 0.6717,
       "macro_f1": 0.626
     },

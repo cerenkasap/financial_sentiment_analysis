@@ -16,19 +16,12 @@ negative 100%  Operating profit fell to EUR 30.2 mn from EUR 43.8 mn a year earl
 neutral  95%  The company will open a new office in Helsinki
 ```
 
-## Why I rebuilt it
+## Choices that mattered
 
-The first version (2022) reported 66% accuracy. When I went back to check that number, it did not hold up. Scored fairly, the same model got **43%, worse than always answering "neutral"** (54%).
-
-![Accuracy after each fix](reports/figures/audit.png)
-
-Three problems were behind it:
-
-1. **Data leakage.** TF-IDF and SMOTE were fitted on every row before the train/test split. The test set was artificially balanced and contained synthetic sentences built from training data.
-2. **Contradictory labels.** 514 sentences appear twice, once as negative and once as neutral. That affects 60% of all negative rows, so no model could learn the class properly.
-3. **Lost signal.** Stop-word removal deleted "up", "down", "above" and "below". In finance those words often carry the sentiment: "EUR 4.0 mn, *down* from EUR 4.9 mn".
-
-Each bar is the mean of five random splits, using the 2022 model throughout. The better features below account for the rest of the improvement.
+1. **Repair the labels first.** 514 sentences appear twice, once as negative and once as neutral. That is 60% of all negative rows, so no model could learn the class properly. Each one is now kept once, as negative.
+2. **Keep the small words.** Standard stop-word lists delete "up", "down", "above" and "below". In finance those words often carry the sentiment: "EUR 4.0 mn, *down* from EUR 4.9 mn". Keeping them added 14 points of accuracy to a simple two-word-phrase model.
+3. **Split before learning anything.** Near-identical sentences stay on the same side of the split, and every step that learns from data is fitted on training sentences only.
+4. **Prefer a model that can explain itself.** A linear model on words and characters shows exactly which words drove each answer, and runs on a small shared server.
 
 ## How it works
 
@@ -50,8 +43,8 @@ flowchart TB
     V --> D["Drift check of<br/>new sentences"]
 ```
 
-- Sentences that differ only in their figures stay on the same side of the split.
-- Vectorizers are fitted inside each fold. Class weights replace SMOTE.
+- Sentences that differ only in their figures count as near-identical.
+- Class weights handle the imbalance, so there are no synthetic sentences.
 - `$TICKER` and `%` are kept as tokens.
 - The released model is the one that was scored. It is not refitted on the test sentences.
 
@@ -88,7 +81,7 @@ Five-fold cross-validation on the training data, sorted by macro-F1, which weigh
 | MiniLM embeddings | 0.775 | 0.758 |
 | Words | 0.769 | 0.730 |
 | Naive Bayes | 0.735 | 0.664 |
-| Bigrams only (2022 features) | 0.672 | 0.626 |
+| Two-word phrases only | 0.672 | 0.626 |
 | Majority class | 0.490 | 0.219 |
 
 Adding [MiniLM](https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2) sentence embeddings gains about 3 points of accuracy. I kept the simpler model because it trains in seconds on a CPU and needs no 83 MB download. If accuracy mattered most, I would ship the combination.
@@ -139,14 +132,14 @@ To put a release online, run [`deploy/deploy.sh`](deploy/deploy.sh) on a server 
 |---|---|
 | `src/finsent/data.py` | Loading, label repair, grouped split |
 | `src/finsent/models.py` | Candidate models |
-| `src/finsent/audit.py` | Step-by-step rebuild of the 2022 result |
+| `src/finsent/audit.py` | Measures how leakage, bad labels and stop words change the score |
 | `src/finsent/train.py` | Training, calibration and the held-out score |
 | `src/finsent/evaluate.py` | Model comparison and reports |
 | `src/finsent/api.py`, `static/` | API and demo page |
 | `src/finsent/gate.py`, `drift.py` | Release gate and drift check |
 | `src/finsent/cli.py` | The `finsent` command |
 | `reports/` | Metrics, figures, mistakes, contradictory sentences |
-| `archive/2022/` | Original notebooks and write-up |
+| `archive/2022/` | Earlier notebooks and what I learned from them |
 
 ## Next steps
 

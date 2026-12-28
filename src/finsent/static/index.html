@@ -56,14 +56,15 @@
     <p class="note" id="note" hidden></p>
   </section>
 
-  <section class="block" aria-labelledby="story-title">
-    <h2 id="story-title">The first version was wrong</h2>
-    <p class="lead">In 2022 this project reported 66% accuracy. Scored fairly, that model got 43%, worse than always answering “neutral”. Information had leaked between the training and test data, and 514 sentences carried two conflicting labels.</p>
-    <div class="card story">
-      <div class="step"><span>2022, as reported</span><div class="track"><div class="fill old w66"></div></div><b>66%</b></div>
-      <div class="step"><span>2022, scored fairly</span><div class="track"><div class="fill bad w43"></div></div><b>43%</b></div>
-      <div class="step"><span>Live model</span><div class="track"><div class="fill good" id="live-bar"></div></div><b id="live-accuracy">…</b></div>
-      <p class="small">Accuracy on held-out sentences. In the first bar, that test set was contaminated by the training data. Always answering “neutral” gets 54% on the 2022 data and <span id="baseline">49%</span> on the corrected data.</p>
+  <section class="block" aria-labelledby="score-title">
+    <h2 id="score-title">How often is it right?</h2>
+    <p class="lead">Scored once on sentences the model never saw in training. It does better on news than on tweets, where slang and sarcasm trip it up.</p>
+    <div class="card scores">
+      <div class="step"><span>Always answer “neutral”</span><div class="track"><div class="fill plain" id="bar-baseline"></div></div><b id="score-baseline">…</b></div>
+      <div class="step"><span>This model</span><div class="track"><div class="fill good" id="bar-model"></div></div><b id="score-model">…</b></div>
+      <div class="step sub"><span>on news</span><div class="track"><div class="fill good" id="bar-news"></div></div><b id="score-news">…</b></div>
+      <div class="step sub"><span>on tweets</span><div class="track"><div class="fill good" id="bar-tweet"></div></div><b id="score-tweet">…</b></div>
+      <p class="small">Bad news is the hardest to catch: the model finds <span id="recall">…</span> of the negative sentences.</p>
     </div>
   </section>
 
